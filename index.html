@@ -1,0 +1,2187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lab Pack Generator — One-Click Experiment ZIP</title>
+
+  <!-- Google Fonts: Inter for UI, Carlito as metric-compatible Calibri fallback -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Carlito:ital,wght@0,400;0,700;1,400&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- html2canvas, jsPDF, and JSZip for client-side A4 PDF + ZIP bundling -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js" defer></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" defer></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" defer></script>
+
+  <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    :root {
+      --bg-page: #f1f5f9;
+      --bg-card: #ffffff;
+      --bg-soft: #f8fafc;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --text-main: #0f172a;
+      --text-muted: #64748b;
+      --text-subtle: #94a3b8;
+      --indigo: #4f46e5;
+      --indigo-hover: #4338ca;
+      --indigo-soft: #eef2ff;
+      --indigo-border: #c7d2fe;
+      --emerald: #059669;
+      --emerald-soft: #ecfdf5;
+      --emerald-border: #a7f3d0;
+      --rose: #e11d48;
+      --rose-soft: #fff1f2;
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --radius-lg: 16px;
+      --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.06);
+      --shadow-md: 0 8px 24px rgba(15, 23, 42, 0.08);
+      --shadow-paper: 0 12px 32px rgba(15, 23, 42, 0.16), 0 2px 6px rgba(15, 23, 42, 0.06);
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      font-family: 'Inter', 'Segoe UI', Arial, sans-serif;
+      color: var(--text-main);
+      background: var(--bg-page);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* ============================================================
+       LAYOUT SHELL
+       ============================================================ */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 20px;
+    }
+
+    .topbar-inner {
+      max-width: 1040px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .brand-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 11px;
+      background: linear-gradient(135deg, #4f46e5, #7c3aed);
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      box-shadow: 0 3px 10px rgba(79, 70, 229, 0.28);
+    }
+
+    .brand-title {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      line-height: 1.2;
+    }
+
+    .brand-sub {
+      margin: 2px 0 0 0;
+      font-size: 12px;
+      color: var(--text-muted);
+      line-height: 1.2;
+    }
+
+    .pill-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 600;
+      background: var(--indigo-soft);
+      color: var(--indigo);
+      border: 1px solid var(--indigo-border);
+      white-space: nowrap;
+    }
+
+    .pill-emerald {
+      background: var(--emerald-soft);
+      color: var(--emerald);
+      border-color: var(--emerald-border);
+    }
+
+    .main-container {
+      max-width: 1040px;
+      margin: 0 auto;
+      padding: 20px 16px 48px 16px;
+      display: grid;
+      grid-template-columns: 1fr 1.15fr;
+      gap: 20px;
+      align-items: start;
+    }
+
+    .stack {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      min-width: 0;
+    }
+
+    /* ============================================================
+       CARDS & FORM CONTROLS
+       ============================================================ */
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 18px;
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .card-title {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .card-desc {
+      margin: 2px 0 0 0;
+      font-size: 12.5px;
+      color: var(--text-muted);
+      line-height: 1.4;
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .field-full {
+      grid-column: 1 / -1;
+    }
+
+    .field-label {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: #334155;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .req-star {
+      color: var(--rose);
+    }
+
+    /* 16px font prevents automatic zoom on iOS Safari */
+    .input, .textarea, .select {
+      width: 100%;
+      font-family: inherit;
+      font-size: 16px;
+      color: var(--text-main);
+      background: #ffffff;
+      border: 1.5px solid var(--border-strong);
+      border-radius: 10px;
+      padding: 10px 12px;
+      outline: none;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .input:focus, .textarea:focus, .select:focus {
+      border-color: var(--indigo);
+      box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.14);
+    }
+
+    .input.is-error {
+      border-color: var(--rose);
+      box-shadow: 0 0 0 3px rgba(225, 29, 72, 0.12);
+    }
+
+    .textarea {
+      resize: vertical;
+      line-height: 1.45;
+      min-height: 76px;
+    }
+
+    .code-textarea {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 13px;
+      min-height: 160px;
+      background: #0f172a;
+      color: #e2e8f0;
+      border-color: #1e293b;
+    }
+
+    .quick-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 2px;
+    }
+
+    .chip-btn {
+      border: 1px solid var(--border-strong);
+      background: var(--bg-soft);
+      color: #334155;
+      font-family: inherit;
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 4px 9px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+
+    .chip-btn:hover {
+      border-color: var(--indigo);
+      color: var(--indigo);
+      background: var(--indigo-soft);
+    }
+
+    /* LIVE FORMAT PREVIEW STRIP */
+    .format-preview {
+      background: var(--bg-soft);
+      border: 1px dashed var(--border-strong);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-family: 'Calibri', 'Carlito', 'Segoe UI', sans-serif;
+      font-size: 14px;
+      line-height: 1.45;
+      color: #0f172a;
+    }
+
+    .format-preview-label {
+      font-family: 'Inter', sans-serif;
+      font-size: 10.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+      margin-bottom: 5px;
+    }
+
+    /* INCLUDE OPTIONS */
+    .options-box {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 12px;
+      background: var(--bg-soft);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+
+    .check-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      cursor: pointer;
+      user-select: none;
+      font-size: 13px;
+      color: #1e293b;
+    }
+
+    .check-left {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      font-weight: 500;
+    }
+
+    .check-row input[type="checkbox"] {
+      width: 17px;
+      height: 17px;
+      accent-color: var(--indigo);
+      cursor: pointer;
+      margin: 0;
+      flex-shrink: 0;
+    }
+
+    .check-hint {
+      font-size: 11px;
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+
+    /* BUTTONS */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 10px 14px;
+      font-family: inherit;
+      font-size: 13.5px;
+      font-weight: 600;
+      line-height: 1.1;
+      border-radius: 10px;
+      border: 1px solid var(--border-strong);
+      background: #ffffff;
+      color: #334155;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .btn:hover:not(:disabled) {
+      background: var(--bg-soft);
+    }
+
+    .btn:active:not(:disabled) {
+      transform: scale(0.985);
+    }
+
+    .btn:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      width: 100%;
+      padding: 14px 18px;
+      font-size: 15px;
+      font-weight: 700;
+      border: none;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #4f46e5, #6366f1);
+      color: #ffffff;
+      box-shadow: 0 6px 18px rgba(79, 70, 229, 0.30);
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: linear-gradient(135deg, #4338ca, #4f46e5);
+      box-shadow: 0 8px 22px rgba(79, 70, 229, 0.36);
+    }
+
+    .btn-sm {
+      padding: 6px 10px;
+      font-size: 12px;
+      border-radius: 8px;
+    }
+
+    .btn-soft-indigo {
+      background: var(--indigo-soft);
+      border-color: var(--indigo-border);
+      color: var(--indigo-hover);
+    }
+
+    .btn-soft-indigo:hover:not(:disabled) {
+      background: #e0e7ff;
+    }
+
+    .btn-danger-ghost {
+      border-color: transparent;
+      background: transparent;
+      color: var(--text-muted);
+    }
+
+    .btn-danger-ghost:hover:not(:disabled) {
+      background: var(--rose-soft);
+      color: var(--rose);
+    }
+
+    /* PROGRESS BAR */
+    .progress-wrap {
+      display: none;
+      flex-direction: column;
+      gap: 7px;
+      padding: 12px;
+      border-radius: 10px;
+      background: var(--indigo-soft);
+      border: 1px solid var(--indigo-border);
+    }
+
+    .progress-wrap.is-active {
+      display: flex;
+    }
+
+    .progress-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--indigo-hover);
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 8px;
+      background: #c7d2fe;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .progress-bar {
+      width: 0%;
+      height: 100%;
+      background: var(--indigo);
+      border-radius: 999px;
+      transition: width 0.2s ease;
+    }
+
+    /* ============================================================
+       EXPERIMENTS LIST
+       ============================================================ */
+    .exp-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .exp-item {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 13px;
+      background: var(--bg-soft);
+      display: flex;
+      align-items: flex-start;
+      gap: 11px;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .exp-item.is-selected {
+      background: #ffffff;
+      border-color: var(--indigo-border);
+    }
+
+    .exp-check {
+      width: 18px;
+      height: 18px;
+      margin-top: 2px;
+      accent-color: var(--indigo);
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .exp-body {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .exp-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .exp-title {
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .exp-tag {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-muted);
+      background: #f1f5f9;
+      padding: 2px 7px;
+      border-radius: 999px;
+    }
+
+    .exp-problem {
+      margin: 0;
+      font-size: 12.5px;
+      color: #475569;
+      line-height: 1.4;
+    }
+
+    .exp-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 4px;
+      flex-wrap: wrap;
+    }
+
+    /* ============================================================
+       PREVIEW & EDITOR MODAL
+       ============================================================ */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: rgba(15, 23, 42, 0.62);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+    }
+
+    .modal-backdrop.is-open {
+      display: flex;
+    }
+
+    .modal {
+      width: 100%;
+      max-width: 880px;
+      max-height: 92vh;
+      background: #ffffff;
+      border-radius: 16px;
+      box-shadow: 0 24px 60px rgba(15, 23, 42, 0.35);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .modal-header {
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .modal-title {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 700;
+    }
+
+    .modal-body {
+      padding: 18px;
+      overflow-y: auto;
+      background: #e2e8f0;
+      flex: 1 1 auto;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .modal-body.is-form {
+      background: #ffffff;
+      align-items: stretch;
+    }
+
+    .modal-footer {
+      padding: 12px 18px;
+      border-top: 1px solid var(--border);
+      background: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .segmented {
+      display: inline-flex;
+      background: #f1f5f9;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 3px;
+      gap: 2px;
+    }
+
+    .seg-btn {
+      border: none;
+      background: transparent;
+      color: #475569;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 6px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+
+    .seg-btn.is-active {
+      background: var(--indigo);
+      color: #ffffff;
+    }
+
+    .preview-scale-box {
+      position: relative;
+      flex-shrink: 0;
+    }
+
+    /* ============================================================
+       A4 SHEET 1: LAB EXPERIMENT DOCUMENT (794px x 1123px)
+       Exact 1-Page Auto-Fit Styling
+       ============================================================ */
+    .a4-lab {
+      width: 794px;
+      height: 1123px;
+      min-height: 1123px;
+      padding: 64px 72px;
+      background: #ffffff;
+      color: #000000;
+      box-shadow: var(--shadow-paper);
+      transform-origin: top left;
+      overflow: hidden;
+    }
+
+    .a4-lab-inner {
+      width: 100%;
+      transform-origin: top left;
+    }
+
+    .lab-title {
+      font-family: 'Times New Roman', Times, serif;
+      font-size: 18pt;
+      font-weight: 700;
+      text-align: center;
+      color: #000000;
+      margin: 0;
+      line-height: 1.2;
+    }
+
+    .lab-problem {
+      font-family: 'Calibri', 'Carlito', 'Segoe UI', sans-serif;
+      font-size: 14pt;
+      font-weight: 700;
+      text-align: left;
+      color: #000000;
+      margin: 12px 0 0 0;
+      line-height: 1.32;
+      word-break: break-word;
+    }
+
+    .lab-student {
+      font-family: 'Calibri', 'Carlito', 'Segoe UI', sans-serif;
+      font-size: 13.5pt;
+      font-weight: 400;
+      text-align: left;
+      color: #000000;
+      margin-top: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .lab-student p {
+      margin: 0;
+      line-height: 1.22;
+      white-space: pre-wrap;
+    }
+
+    .lab-code {
+      font-family: 'Aptos', 'Calibri', 'Carlito', 'Inter', sans-serif;
+      font-size: 14pt;
+      font-weight: 400;
+      text-align: left;
+      color: #000000;
+      margin: 20px 0 0 0;
+      line-height: 1.28;
+      white-space: pre-wrap;
+      word-break: break-word;
+      overflow-wrap: anywhere;
+    }
+
+    /* ============================================================
+       A4 SHEET 2: CHROME-STYLE BROWSER WEB OUTPUT (794px x 1123px)
+       ============================================================ */
+    .a4-output {
+      width: 794px;
+      height: 1123px;
+      background: #ffffff;
+      color: #000000;
+      box-shadow: var(--shadow-paper);
+      transform-origin: top left;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      overflow: hidden;
+    }
+
+    .out-header {
+      padding: 20px 32px 0 32px;
+      font-family: Arial, Helvetica, sans-serif;
+      font-size: 10.67px;
+      line-height: 1.2;
+      color: #000000;
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      flex-shrink: 0;
+    }
+
+    .out-header-time {
+      text-align: left;
+      white-space: nowrap;
+    }
+
+    .out-header-title {
+      text-align: center;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 420px;
+    }
+
+    .out-body {
+      flex: 1 1 auto;
+      padding: 26px 46px;
+      overflow: hidden;
+      background: #ffffff;
+    }
+
+    .browser-render-root {
+      font-family: 'Times New Roman', Times, serif;
+      font-size: 16px;
+      line-height: 1.35;
+      color: #000000;
+      background: #ffffff;
+    }
+    .browser-render-root h1 { font-size: 2em; font-weight: bold; margin: 0.67em 0; }
+    .browser-render-root h2 { font-size: 1.5em; font-weight: bold; margin: 0.83em 0; }
+    .browser-render-root h3 { font-size: 1.17em; font-weight: bold; margin: 1em 0; }
+    .browser-render-root h4 { font-size: 1em; font-weight: bold; margin: 1.33em 0; }
+    .browser-render-root h5 { font-size: 0.83em; font-weight: bold; margin: 1.67em 0; }
+    .browser-render-root h6 { font-size: 0.67em; font-weight: bold; margin: 2.33em 0; }
+    .browser-render-root p { margin: 1em 0; font-size: 16px; }
+    .browser-render-root ul { list-style: disc; margin: 1em 0; padding-left: 40px; }
+    .browser-render-root ol { list-style: decimal; margin: 1em 0; padding-left: 40px; }
+    .browser-render-root li { margin: 0.2em 0; }
+    .browser-render-root a { color: #0000ee; text-decoration: underline; }
+    .browser-render-root table { border-collapse: separate; border-spacing: 2px; border-color: grey; }
+    .browser-render-root th, .browser-render-root td { padding: 2px 4px; }
+    .browser-render-root th { font-weight: bold; text-align: center; }
+    .browser-render-root hr { border: 0; border-top: 1px solid #888; margin: 0.5em 0; }
+    .browser-render-root pre { font-family: monospace; white-space: pre; margin: 1em 0; }
+    .browser-render-root code { font-family: monospace; }
+    .browser-render-root blockquote { margin: 1em 40px; }
+    .browser-render-root address { font-style: italic; }
+    .browser-render-root b, .browser-render-root strong { font-weight: bold; }
+    .browser-render-root i, .browser-render-root em { font-style: italic; }
+    .browser-render-root mark { background: #ffff00; color: #000000; }
+
+    .out-footer {
+      padding: 0 32px 18px 32px;
+      font-family: Arial, Helvetica, sans-serif;
+      font-size: 10.67px;
+      line-height: 1.2;
+      color: #000000;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+      flex-shrink: 0;
+    }
+
+    .out-footer-url {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .out-footer-page {
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    /* OFFSCREEN RENDER STAGE FOR ZIP GENERATION */
+    .offscreen-stage {
+      position: fixed;
+      left: -12000px;
+      top: 0;
+      width: 794px;
+      pointer-events: none;
+      opacity: 1;
+    }
+
+    /* TOASTS */
+    .toast-container {
+      position: fixed;
+      right: 16px;
+      bottom: 16px;
+      z-index: 200;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      pointer-events: none;
+      max-width: calc(100vw - 32px);
+    }
+
+    .toast {
+      pointer-events: auto;
+      background: #0f172a;
+      color: #ffffff;
+      font-size: 13px;
+      font-weight: 500;
+      padding: 11px 15px;
+      border-radius: 10px;
+      box-shadow: 0 10px 25px rgba(15, 23, 42, 0.25);
+      animation: toastIn 0.2s ease-out;
+    }
+
+    .toast-success { background: #065f46; }
+    .toast-error { background: #9f1239; }
+
+    @keyframes toastIn {
+      from { opacity: 0; transform: translateY(10px) scale(0.97); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    /* ============================================================
+       RESPONSIVE MOBILE LAYOUT
+       ============================================================ */
+    @media (max-width: 820px) {
+      .main-container {
+        grid-template-columns: 1fr;
+        padding: 14px 12px 36px 12px;
+        gap: 14px;
+      }
+
+      .form-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .topbar {
+        padding: 10px 14px;
+      }
+
+      .brand-sub {
+        display: none;
+      }
+
+      .card {
+        padding: 15px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- TOP BAR -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="21" height="21" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M20 13V7a2 2 0 00-2-2h-5l-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2h7m3-3l3 3m0 0l3-3m-3 3v-6" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="brand-title">Lab Pack ZIP Generator</h1>
+          <p class="brand-sub">Enter your details &rarr; get all Lab Sheets, Outputs &amp; HTML Codes in 1 ZIP</p>
+        </div>
+      </div>
+      <span id="badge-count" class="pill-badge">5 Experiments Ready</span>
+    </div>
+  </header>
+
+  <!-- MAIN WORKSPACE -->
+  <main class="main-container">
+    <!-- LEFT COLUMN: STUDENT DETAILS + ZIP DOWNLOAD -->
+    <div class="stack">
+      <section class="card">
+        <div class="card-head">
+          <div>
+            <h2 class="card-title">1. Enter Student Details</h2>
+            <p class="card-desc">Every Lab Sheet PDF and Chrome Output footer will automatically use your details.</p>
+          </div>
+        </div>
+
+        <div class="form-grid">
+          <div class="field field-full">
+            <label for="input-name" class="field-label">
+              <span>Full Name <span class="req-star">*</span></span>
+            </label>
+            <input id="input-name" type="text" class="input" placeholder="e.g. Krishna mittal" autocomplete="name" />
+          </div>
+
+          <div class="field">
+            <label for="input-roll" class="field-label">
+              <span>Roll No <span class="req-star">*</span></span>
+            </label>
+            <input id="input-roll" type="text" class="input" placeholder="e.g. IT1203" autocomplete="off" />
+          </div>
+
+          <div class="field">
+            <label for="input-class" class="field-label">
+              <span>Class</span>
+            </label>
+            <input id="input-class" type="text" class="input" value="FY – IT" placeholder="e.g. FY – IT" />
+          </div>
+
+          <div class="field field-full">
+            <label for="input-sec" class="field-label">
+              <span>Section / Batch <span class="req-star">*</span></span>
+            </label>
+            <input id="input-sec" type="text" class="input" value="SEC – B 1" placeholder="e.g. SEC – B 1" />
+            <div class="quick-chips" aria-label="Quick section presets">
+              <button type="button" class="chip-btn" data-sec="SEC – A 1">SEC – A 1</button>
+              <button type="button" class="chip-btn" data-sec="SEC – A 2">SEC – A 2</button>
+              <button type="button" class="chip-btn" data-sec="SEC – B 1">SEC – B 1</button>
+              <button type="button" class="chip-btn" data-sec="SEC – B 2">SEC – B 2</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="format-preview">
+          <div class="format-preview-label">Sheet Header Preview</div>
+          <div id="live-name">Name &ndash; [Your Name]</div>
+          <div id="live-roll">Roll no &nbsp;[Your Roll No]</div>
+          <div id="live-class">Class &ndash; FY &ndash; IT &nbsp; SEC &ndash; B 1</div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <div>
+            <h2 class="card-title">2. Choose What Goes Inside ZIP</h2>
+            <p class="card-desc">All Lab Sheets automatically remove blank lines and auto-fit cleanly onto 1 A4 page.</p>
+          </div>
+        </div>
+
+        <div class="options-box">
+          <label class="check-row">
+            <span class="check-left">
+              <input id="opt-lab-pdf" type="checkbox" checked />
+              <span>Lab Sheet PDFs (1-Page A4)</span>
+            </span>
+            <span class="check-hint">01_Lab_Sheets_PDF/</span>
+          </label>
+          <label class="check-row">
+            <span class="check-left">
+              <input id="opt-output-pdf" type="checkbox" checked />
+              <span>Browser Output PDFs (Chrome Print)</span>
+            </span>
+            <span class="check-hint">02_Web_Outputs_PDF/</span>
+          </label>
+          <label class="check-row">
+            <span class="check-left">
+              <input id="opt-html-code" type="checkbox" checked />
+              <span>Raw HTML Source Code (.html)</span>
+            </span>
+            <span class="check-hint">03_HTML_Codes/</span>
+          </label>
+          <label class="check-row">
+            <span class="check-left">
+              <input id="opt-word-doc" type="checkbox" />
+              <span>Editable Word Files (.doc)</span>
+            </span>
+            <span class="check-hint">04_Word_Docs/</span>
+          </label>
+        </div>
+
+        <div id="progress-wrap" class="progress-wrap" aria-live="polite">
+          <div class="progress-top">
+            <span id="progress-text">Preparing files...</span>
+            <span id="progress-pct">0%</span>
+          </div>
+          <div class="progress-track">
+            <div id="progress-bar" class="progress-bar"></div>
+          </div>
+        </div>
+
+        <button id="btn-generate-zip" type="button" class="btn btn-primary">
+          <svg width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+          </svg>
+          <span id="btn-generate-label">Download All Experiments (.ZIP)</span>
+        </button>
+      </section>
+    </div>
+
+    <!-- RIGHT COLUMN: INCLUDED EXPERIMENTS LIST -->
+    <div class="stack">
+      <section class="card">
+        <div class="card-head">
+          <div>
+            <h2 class="card-title">Included Experiments</h2>
+            <p class="card-desc">Tap <strong>Preview</strong> on any experiment to check the 1-page Lab Sheet &amp; Web Output.</p>
+          </div>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button id="btn-toggle-all" type="button" class="btn btn-sm">Deselect All</button>
+            <button id="btn-add-exp" type="button" class="btn btn-sm btn-soft-indigo">+ Add New</button>
+          </div>
+        </div>
+
+        <div id="exp-list" class="exp-list"></div>
+      </section>
+    </div>
+  </main>
+
+  <!-- PREVIEW MODAL -->
+  <div id="preview-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="preview-modal-title">
+    <div class="modal">
+      <div class="modal-header">
+        <div>
+          <h3 id="preview-modal-title" class="modal-title">Experiment Preview</h3>
+        </div>
+        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+          <div class="segmented">
+            <button type="button" class="seg-btn is-active" data-preview-tab="lab">Lab Sheet</button>
+            <button type="button" class="seg-btn" data-preview-tab="output">Web Output</button>
+          </div>
+          <button id="btn-close-preview" type="button" class="btn btn-sm">Close</button>
+        </div>
+      </div>
+      <div id="preview-modal-body" class="modal-body">
+        <div id="preview-meta-bar" style="width:100%; display:flex; justify-content:space-between; font-size:12px; font-weight:600; color:#475569; max-width:794px;">
+          <span id="preview-filename">Experiment_1.pdf</span>
+          <span id="preview-fit-info">A4 &middot; 1 Page</span>
+        </div>
+        <div id="preview-scale-box" class="preview-scale-box"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ADD / EDIT EXPERIMENT MODAL -->
+  <div id="edit-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="edit-modal-title">
+    <div class="modal" style="max-width:640px;">
+      <div class="modal-header">
+        <h3 id="edit-modal-title" class="modal-title">Edit Experiment</h3>
+        <button id="btn-close-edit" type="button" class="btn btn-sm">Cancel</button>
+      </div>
+      <div class="modal-body is-form">
+        <div class="field">
+          <label for="edit-exp-num" class="field-label">Experiment Number</label>
+          <input id="edit-exp-num" type="number" min="1" class="input" />
+        </div>
+        <div class="field">
+          <label for="edit-exp-problem" class="field-label">Problem Statement</label>
+          <textarea id="edit-exp-problem" class="textarea" rows="3"></textarea>
+        </div>
+        <div class="field">
+          <label for="edit-exp-code" class="field-label">HTML Program Code</label>
+          <textarea id="edit-exp-code" class="textarea code-textarea" spellcheck="false"></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button id="btn-delete-exp" type="button" class="btn btn-sm btn-danger-ghost" style="margin-right:auto;">Delete</button>
+        <button id="btn-cancel-edit" type="button" class="btn btn-sm">Cancel</button>
+        <button id="btn-save-edit" type="button" class="btn btn-sm btn-soft-indigo">Save Experiment</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- HIDDEN OFFSCREEN STAGE FOR HIGH-RES PDF CAPTURE -->
+  <div id="offscreen-stage" class="offscreen-stage" aria-hidden="true"></div>
+
+  <!-- TOAST CONTAINER -->
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const A4_W = 794;
+      const A4_H = 1123;
+
+      const STORAGE_KEYS = {
+        STUDENT: 'lpzg_v1_student',
+        EXPERIMENTS: 'lpzg_v1_custom_exps'
+      };
+
+      // ============================================================
+      // PRELOADED EXPERIMENTS (1 TO 5)
+      // ============================================================
+      const DEFAULT_EXPERIMENTS = [
+        {
+          id: 'exp-1',
+          expNum: '1',
+          problem: 'Create a web page using structure tags to display a sample message.',
+          selected: true,
+          code: `<html>
+<head>
+<title>My First Web Page</title>
+</head>
+<body>
+<h1>Welcome to Web Application Development</h1>
+<p>This is my first HTML page. Hello, World!</p>
+</body>
+</html>`
+        },
+        {
+          id: 'exp-2',
+          expNum: '2',
+          problem: 'Create a web page for displaying a paragraph using formatting tags and HR tags.',
+          selected: true,
+          code: `<!DOCTYPE html>
+<html>
+<head>
+<title>Block Level Tags</title>
+</head>
+<body>
+<h1>Heading Level 1</h1>
+<h3>Heading Level 3</h3>
+<hr>
+<p>HTML stands for HyperText Markup Language.<br>
+It is used to create the structure of web pages.</p>
+<div align="center">This text is inside a centered division.</div>
+<blockquote>The best way to learn web design is to build web pages.
+</blockquote>
+<pre>
+Name: Student
+Branch: IT
+</pre>
+<hr>
+<address>Department of IT<br>ZCOER, Pune - 411041</address>
+</body>
+</html>`
+        },
+        {
+          id: 'exp-3',
+          expNum: '3',
+          problem: 'Create a web page using text level and block level tags.',
+          selected: true,
+          code: `<html>
+<head>
+<title> TEXT LEVEL TAG and BORDER LEVEL STYLES </title>
+</head>
+<body>
+<h1> TEXT LEVEL TAG </h1>
+<P> <b> we can make texts bold with the help of b tag </b>
+<i> similarly i is used to change the font to italic </i>
+<u> u helps us to underline the written text </u>
+<mark> mark is used to highlight texts </mark>
+<small> this tag will make the sentence small </small>
+<strong> let's see what strong tag does </strong>
+<strike> let's figure about strike tag too </strike>
+H<sub>2</sub>O
+(a+b)<sup>2</sup>
+<br> html is so easy language</br>
+<q> q seems cool too </q>
+</p>
+<hr>
+<h2> BORDER_LEVEL_STYLE </h2>
+<p style="border:2px solid green;padding:10px;"> Solid Border </p>
+<p style="border:2px dashed red; padding:10px;"> Dashed Border </p>
+<p style="border:2px dotted blue; padding: 10px;"> Dotted border </p>
+<p style="border:2px double purple; padding:10px;"> double border </p>
+<h3> thank you </h3>
+<div> </div>
+</body>
+</html>`
+        },
+        {
+          id: 'exp-4',
+          expNum: '4',
+          problem: 'Design a web page for implementing ordered list and unordered list.',
+          selected: true,
+          code: `<html>
+<head>
+<title>My Favourite Things</title>
+</head>
+<body>
+<h1>My Favourite Things</h1>
+<h2>Favourite Sports (Ordered List)</h2>
+<ol>
+<li>Cricket</li>
+<li>Football</li>
+<li>Badminton</li>
+<li>Hockey</li>
+</ol>
+<h2>Favourite Colours (Unordered List)</h2>
+<ul>
+<li>Red</li>
+<li>Blue</li>
+<li>Green</li>
+<li>Yellow</li>
+</ul>
+<h2>Favourite Foods (Ordered List)</h2>
+<ol type="A">
+<li>Pizza</li>
+<li>Burger</li>
+<li>Ice Cream</li>
+<li>Chocolate</li>
+</ol>
+<hr>
+</body>
+</html>`
+        },
+        {
+          id: 'exp-5',
+          expNum: '5',
+          problem: 'Create a web page to link: (a) a different web page of the same site, (b) a different location on the same web page, (c) a specific location on a different web page of the same site.',
+          selected: true,
+          code: `<html>
+<head>
+<title>Experiment 5 - Home Page</title>
+</head>
+<body>
+<h1 id="top">Home Page</h1>
+<h2>(a) Link to a different web page of the same site</h2>
+<p><a href="about.html">Go to About Page</a></p>
+<h2>(b) Link to a different location on the same web page</h2>
+<p><a href="#bottom">Jump to the bottom of this page</a></p>
+<h2>(c) Link to a specific location on a different web page</h2>
+<p><a href="about.html#contact">Go to Contact section of About Page</a></p>
+<hr>
+<h2 id="bottom">Bottom of the Page</h2>
+<p><a href="#top">Back to Top</a></p>
+<hr>
+</body>
+</html>`
+        }
+      ];
+
+      const BASE_LAYOUT = {
+        padY: 64,
+        padX: 72,
+        titlePt: 18,
+        problemPt: 14,
+        problemMt: 12,
+        problemLh: 1.32,
+        studentPt: 13.5,
+        studentMt: 18,
+        studentGap: 6,
+        codePt: 14,
+        codeLh: 1.28,
+        codeMt: 20,
+        scale: 1
+      };
+
+      // ============================================================
+      // DOM REFERENCES
+      // ============================================================
+      const $ = (id) => document.getElementById(id);
+
+      const el = {
+        inputName: $('input-name'),
+        inputRoll: $('input-roll'),
+        inputClass: $('input-class'),
+        inputSec: $('input-sec'),
+        secChips: document.querySelectorAll('[data-sec]'),
+        liveName: $('live-name'),
+        liveRoll: $('live-roll'),
+        liveClass: $('live-class'),
+
+        optLabPdf: $('opt-lab-pdf'),
+        optOutputPdf: $('opt-output-pdf'),
+        optHtmlCode: $('opt-html-code'),
+        optWordDoc: $('opt-word-doc'),
+
+        progressWrap: $('progress-wrap'),
+        progressText: $('progress-text'),
+        progressPct: $('progress-pct'),
+        progressBar: $('progress-bar'),
+
+        btnGenerateZip: $('btn-generate-zip'),
+        btnGenerateLabel: $('btn-generate-label'),
+        badgeCount: $('badge-count'),
+
+        expList: $('exp-list'),
+        btnToggleAll: $('btn-toggle-all'),
+        btnAddExp: $('btn-add-exp'),
+
+        previewModal: $('preview-modal'),
+        previewModalTitle: $('preview-modal-title'),
+        previewModalBody: $('preview-modal-body'),
+        previewScaleBox: $('preview-scale-box'),
+        previewFilename: $('preview-filename'),
+        previewFitInfo: $('preview-fit-info'),
+        previewTabs: document.querySelectorAll('[data-preview-tab]'),
+        btnClosePreview: $('btn-close-preview'),
+
+        editModal: $('edit-modal'),
+        editModalTitle: $('edit-modal-title'),
+        editExpNum: $('edit-exp-num'),
+        editExpProblem: $('edit-exp-problem'),
+        editExpCode: $('edit-exp-code'),
+        btnCloseEdit: $('btn-close-edit'),
+        btnCancelEdit: $('btn-cancel-edit'),
+        btnSaveEdit: $('btn-save-edit'),
+        btnDeleteExp: $('btn-delete-exp'),
+
+        offscreenStage: $('offscreen-stage'),
+        toasts: $('toast-container')
+      };
+
+      let state = {
+        experiments: DEFAULT_EXPERIMENTS.map(item => ({ ...item })),
+        previewExpId: null,
+        previewTab: 'lab',
+        editingExpId: null,
+        isGenerating: false
+      };
+
+      // ============================================================
+      // UTILITIES
+      // ============================================================
+      function showToast(message, type = 'info') {
+        const toast = document.createElement('div');
+        toast.className = 'toast' + (type === 'success' ? ' toast-success' : type === 'error' ? ' toast-error' : '');
+        toast.textContent = message;
+        el.toasts.appendChild(toast);
+        setTimeout(() => {
+          toast.style.opacity = '0';
+          toast.style.transition = 'opacity 0.2s ease';
+          setTimeout(() => toast.remove(), 220);
+        }, 3200);
+      }
+
+      function escapeHtml(str) {
+        return String(str || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function sanitizeFilename(name, fallback) {
+        const cleaned = String(name || '').trim().replace(/[\\/:*?"<>|]+/g, '_').replace(/\s+/g, ' ');
+        return cleaned || fallback;
+      }
+
+      function extractHtmlTitle(codeStr, expNum) {
+        const match = String(codeStr || '').match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+        if (match && match[1].trim()) {
+          return match[1].trim().replace(/\s+/g, ' ');
+        }
+        return `Experiment ${expNum}`;
+      }
+
+      function formatChromeTimestamp(date = new Date()) {
+        const m = date.getMonth() + 1;
+        const d = date.getDate();
+        const yy = String(date.getFullYear()).slice(-2);
+        let h = date.getHours();
+        const min = String(date.getMinutes()).padStart(2, '0');
+        const ampm = h >= 12 ? 'PM' : 'AM';
+        h = h % 12 || 12;
+        return `${m}/${d}/${yy}, ${h}:${min} ${ampm}`;
+      }
+
+      function cleanProgramCode(rawCode) {
+        const normalized = String(rawCode || '').replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+        const lines = normalized.split('\n');
+        const kept = [];
+        for (let i = 0; i < lines.length; i++) {
+          const line = lines[i].replace(/[ \t]+$/g, '');
+          if (line.trim().length > 0) kept.push(line);
+        }
+        return kept.join('\n');
+      }
+
+      function getSafeHtmlFragment(rawCode) {
+        try {
+          const parser = new DOMParser();
+          const doc = parser.parseFromString(rawCode || '', 'text/html');
+          doc.querySelectorAll('script, meta, link, title, noscript').forEach(node => node.remove());
+
+          const scopedStyles = [];
+          doc.querySelectorAll('style').forEach(styleEl => {
+            const css = styleEl.textContent || '';
+            const scoped = css.replace(/(^|\})\s*([^{}]+)\{/g, (match, brace, selector) => {
+              const sel = selector.trim();
+              if (!sel || sel.startsWith('@')) return match;
+              const prefixed = sel
+                .split(',')
+                .map(s => {
+                  const t = s.trim();
+                  if (t === 'body' || t === 'html') return '.browser-render-root';
+                  return `.browser-render-root ${t}`;
+                })
+                .join(', ');
+              return `${brace} ${prefixed} {`;
+            });
+            scopedStyles.push(scoped);
+            styleEl.remove();
+          });
+
+          const bodyHtml = doc.body ? doc.body.innerHTML : '';
+          return (scopedStyles.length ? `<style>${scopedStyles.join('\n')}</style>` : '') + bodyHtml;
+        } catch (err) {
+          return `<p>${escapeHtml(rawCode)}</p>`;
+        }
+      }
+
+      function getStudentDetails() {
+        const name = el.inputName.value.trim();
+        const roll = el.inputRoll.value.trim();
+        const cls = el.inputClass.value.trim();
+        const sec = el.inputSec.value.trim();
+        const classCombined = [cls, sec].filter(Boolean).join('  ');
+        return {
+          name,
+          roll,
+          cls,
+          sec,
+          classCombined,
+          displayName: name || '[Your Name]',
+          displayRoll: roll || '[Your Roll No]',
+          displayClass: classCombined || 'FY \u2013 IT  SEC \u2013 B 1',
+          userFolder: sanitizeFilename(name || 'Student', 'Student')
+        };
+      }
+
+      function sleep(ms) {
+        return new Promise(resolve => setTimeout(resolve, ms));
+      }
+
+      // ============================================================
+      // STORAGE
+      // ============================================================
+      function loadSavedState() {
+        try {
+          const s = JSON.parse(localStorage.getItem(STORAGE_KEYS.STUDENT));
+          if (s) {
+            if (typeof s.name === 'string') el.inputName.value = s.name;
+            if (typeof s.roll === 'string') el.inputRoll.value = s.roll;
+            if (typeof s.cls === 'string' && s.cls.trim()) el.inputClass.value = s.cls;
+            if (typeof s.sec === 'string' && s.sec.trim()) el.inputSec.value = s.sec;
+          }
+        } catch (e) {}
+
+        try {
+          const savedExps = JSON.parse(localStorage.getItem(STORAGE_KEYS.EXPERIMENTS));
+          if (Array.isArray(savedExps) && savedExps.length > 0) {
+            state.experiments = savedExps;
+          }
+        } catch (e) {}
+      }
+
+      function saveStudentDetails() {
+        try {
+          localStorage.setItem(STORAGE_KEYS.STUDENT, JSON.stringify({
+            name: el.inputName.value,
+            roll: el.inputRoll.value,
+            cls: el.inputClass.value,
+            sec: el.inputSec.value
+          }));
+        } catch (e) {}
+      }
+
+      function saveExperiments() {
+        try {
+          localStorage.setItem(STORAGE_KEYS.EXPERIMENTS, JSON.stringify(state.experiments));
+        } catch (e) {}
+      }
+
+      // ============================================================
+      // 1-PAGE A4 SHEET BUILDERS + AUTO-FIT ENGINE
+      // ============================================================
+      function buildLabSheetNode(exp, student) {
+        const cleanedCode = cleanProgramCode(exp.code);
+        const article = document.createElement('article');
+        article.className = 'a4-lab';
+        article.innerHTML = `
+          <div class="a4-lab-inner">
+            <h1 class="lab-title">Experiment : ${escapeHtml(exp.expNum)}</h1>
+            <p class="lab-problem">Problem statement: ${escapeHtml(exp.problem)}</p>
+            <div class="lab-student">
+              <p>Name &ndash; ${escapeHtml(student.displayName)}</p>
+              <p>Roll no  ${escapeHtml(student.displayRoll)}</p>
+              <p>Class &ndash; ${escapeHtml(student.displayClass)}</p>
+            </div>
+            <pre class="lab-code">${escapeHtml(cleanedCode)}</pre>
+          </div>
+        `;
+        return article;
+      }
+
+      function buildOutputSheetNode(exp, student, timestamp) {
+        const title = extractHtmlTitle(exp.code, exp.expNum);
+        const url = `file:///C:/Users/${student.userFolder}/Downloads/HTML/${title}.mhtml`;
+        const article = document.createElement('article');
+        article.className = 'a4-output';
+        article.innerHTML = `
+          <div class="out-header">
+            <span class="out-header-time">${escapeHtml(timestamp)}</span>
+            <span class="out-header-title">${escapeHtml(title)}</span>
+            <span></span>
+          </div>
+          <div class="out-body">
+            <div class="browser-render-root">${getSafeHtmlFragment(exp.code)}</div>
+          </div>
+          <div class="out-footer">
+            <span class="out-footer-url">${escapeHtml(url)}</span>
+            <span class="out-footer-page">1/1</span>
+          </div>
+        `;
+        return article;
+      }
+
+      function applyLabLayoutToNode(labEl, cfg) {
+        const innerEl = labEl.querySelector('.a4-lab-inner');
+        const titleEl = labEl.querySelector('.lab-title');
+        const problemEl = labEl.querySelector('.lab-problem');
+        const studentEl = labEl.querySelector('.lab-student');
+        const codeEl = labEl.querySelector('.lab-code');
+
+        labEl.style.padding = `${cfg.padY}px ${cfg.padX}px`;
+        if (titleEl) titleEl.style.fontSize = `${cfg.titlePt}pt`;
+        if (problemEl) {
+          problemEl.style.fontSize = `${cfg.problemPt}pt`;
+          problemEl.style.marginTop = `${cfg.problemMt}px`;
+          problemEl.style.lineHeight = String(cfg.problemLh);
+        }
+        if (studentEl) {
+          studentEl.style.fontSize = `${cfg.studentPt}pt`;
+          studentEl.style.marginTop = `${cfg.studentMt}px`;
+          studentEl.style.gap = `${cfg.studentGap}px`;
+        }
+        if (codeEl) {
+          codeEl.style.fontSize = `${cfg.codePt}pt`;
+          codeEl.style.lineHeight = String(cfg.codeLh);
+          codeEl.style.marginTop = `${cfg.codeMt}px`;
+        }
+        if (innerEl) {
+          if (cfg.scale < 0.999) {
+            innerEl.style.transform = `scale(${cfg.scale})`;
+            innerEl.style.width = `${(100 / cfg.scale).toFixed(3)}%`;
+          } else {
+            innerEl.style.transform = 'none';
+            innerEl.style.width = '100%';
+          }
+        }
+      }
+
+      function computeAndApplyFit(labEl) {
+        const innerEl = labEl.querySelector('.a4-lab-inner');
+        if (!innerEl) return { ...BASE_LAYOUT };
+
+        const tiers = [
+          {
+            padY: 64, padX: 72,
+            titlePt: 18, problemPt: 14, problemMt: 12, problemLh: 1.32,
+            studentPt: 13.5, studentMt: 18, studentGap: 6,
+            codeMt: 20,
+            maxCodePt: 14, minCodePt: 10, maxLh: 1.28, minLh: 1.18
+          },
+          {
+            padY: 46, padX: 54,
+            titlePt: 16, problemPt: 12.5, problemMt: 10, problemLh: 1.26,
+            studentPt: 12, studentMt: 12, studentGap: 4,
+            codeMt: 14,
+            maxCodePt: 10.5, minCodePt: 7.5, maxLh: 1.20, minLh: 1.13
+          },
+          {
+            padY: 32, padX: 40,
+            titlePt: 14, problemPt: 11, problemMt: 8, problemLh: 1.22,
+            studentPt: 10.5, studentMt: 8, studentGap: 3,
+            codeMt: 10,
+            maxCodePt: 7.5, minCodePt: 4.5, maxLh: 1.14, minLh: 1.07
+          }
+        ];
+
+        const makeCfg = (tier, codePt) => {
+          const span = Math.max(0.01, tier.maxCodePt - tier.minCodePt);
+          const ratio = Math.max(0, Math.min(1, (codePt - tier.minCodePt) / span));
+          const codeLh = Number((tier.minLh + ratio * (tier.maxLh - tier.minLh)).toFixed(3));
+          return {
+            padY: tier.padY,
+            padX: tier.padX,
+            titlePt: tier.titlePt,
+            problemPt: tier.problemPt,
+            problemMt: tier.problemMt,
+            problemLh: tier.problemLh,
+            studentPt: tier.studentPt,
+            studentMt: tier.studentMt,
+            studentGap: tier.studentGap,
+            codeMt: tier.codeMt,
+            codePt: Number(codePt.toFixed(2)),
+            codeLh,
+            scale: 1
+          };
+        };
+
+        const fits = (cfg) => {
+          applyLabLayoutToNode(labEl, cfg);
+          const availH = A4_H - cfg.padY * 2;
+          return innerEl.scrollHeight <= availH;
+        };
+
+        for (let t = 0; t < tiers.length; t++) {
+          const tier = tiers[t];
+          const maxCfg = makeCfg(tier, tier.maxCodePt);
+          if (fits(maxCfg)) return maxCfg;
+
+          const minCfg = makeCfg(tier, tier.minCodePt);
+          if (fits(minCfg)) {
+            let lo = tier.minCodePt;
+            let hi = tier.maxCodePt;
+            let bestCfg = minCfg;
+            for (let iter = 0; iter < 9; iter++) {
+              const mid = (lo + hi) / 2;
+              const testCfg = makeCfg(tier, mid);
+              if (fits(testCfg)) {
+                bestCfg = testCfg;
+                lo = mid;
+              } else {
+                hi = mid;
+              }
+            }
+            const snappedPt = Math.max(tier.minCodePt, Math.floor(bestCfg.codePt * 4) / 4);
+            const finalCfg = makeCfg(tier, snappedPt);
+            applyLabLayoutToNode(labEl, finalCfg);
+            return finalCfg;
+          }
+        }
+
+        const tightCfg = makeCfg(tiers[tiers.length - 1], 4.5);
+        applyLabLayoutToNode(labEl, tightCfg);
+        const availH = A4_H - tightCfg.padY * 2;
+        const measuredH = innerEl.scrollHeight || availH;
+        if (measuredH > availH) {
+          tightCfg.scale = Math.max(0.35, Number(((availH / measuredH) * 0.99).toFixed(4)));
+          applyLabLayoutToNode(labEl, tightCfg);
+        }
+        return tightCfg;
+      }
+
+      function buildWordDocString(exp, student, cfg) {
+        const pxToPt = (px) => (px * 0.75).toFixed(1);
+        const pxToMm = (px) => ((px / 96) * 25.4).toFixed(1);
+        const effectiveScale = cfg.scale || 1;
+        const cleanedCode = cleanProgramCode(exp.code);
+        const codeHtml = escapeHtml(cleanedCode)
+          .replace(/  /g, ' &nbsp;')
+          .replace(/\n/g, '<br/>');
+
+        const codePt = (cfg.codePt * effectiveScale).toFixed(2);
+        const codeLhPt = (cfg.codePt * cfg.codeLh * effectiveScale).toFixed(2);
+        const titlePt = (cfg.titlePt * effectiveScale).toFixed(1);
+        const problemPt = (cfg.problemPt * effectiveScale).toFixed(1);
+        const studentPt = (cfg.studentPt * effectiveScale).toFixed(1);
+        const marginYmm = pxToMm(cfg.padY);
+        const marginXmm = pxToMm(cfg.padX);
+
+        return `\ufeff<html xmlns:o="urn:schemas-microsoft-com:office:office"
+      xmlns:w="urn:schemas-microsoft-com:office:word"
+      xmlns="http://www.w3.org/TR/REC-html40">
+<head>
+  <meta charset="utf-8" />
+  <title>Experiment : ${escapeHtml(exp.expNum)}</title>
+  <style>
+    @page Section1 { size: 210mm 297mm; margin: ${marginYmm}mm ${marginXmm}mm; }
+    div.Section1 { page: Section1; }
+    body { background: #fff; color: #000; margin: 0; padding: 0; }
+    .title { font-family: "Times New Roman", Times, serif; font-size: ${titlePt}pt; font-weight: bold; text-align: center; margin: 0 0 ${pxToPt(cfg.problemMt)}pt 0; }
+    .problem { font-family: "Calibri", sans-serif; font-size: ${problemPt}pt; font-weight: bold; line-height: ${cfg.problemLh}; margin: 0 0 ${pxToPt(cfg.studentMt)}pt 0; }
+    .student { font-family: "Calibri", sans-serif; font-size: ${studentPt}pt; line-height: 1.22; margin: 0 0 ${pxToPt(cfg.studentGap)}pt 0; }
+    .student-last { font-family: "Calibri", sans-serif; font-size: ${studentPt}pt; line-height: 1.22; margin: 0 0 ${pxToPt(cfg.codeMt)}pt 0; }
+    .code { font-family: "Aptos", "Calibri", sans-serif; font-size: ${codePt}pt; line-height: ${codeLhPt}pt; margin: 0; }
+  </style>
+</head>
+<body>
+  <div class="Section1">
+    <p class="title"><b>Experiment : ${escapeHtml(exp.expNum)}</b></p>
+    <p class="problem"><b>Problem statement: ${escapeHtml(exp.problem)}</b></p>
+    <p class="student">Name &ndash; ${escapeHtml(student.displayName)}</p>
+    <p class="student">Roll no &nbsp;${escapeHtml(student.displayRoll)}</p>
+    <p class="student-last">Class &ndash; ${escapeHtml(student.displayClass)}</p>
+    <p class="code">${codeHtml}</p>
+  </div>
+</body>
+</html>`;
+      }
+
+      // ============================================================
+      // RENDER LIVE UI
+      // ============================================================
+      function updateLiveStudentPreview() {
+        const s = getStudentDetails();
+        el.liveName.textContent = `Name \u2013 ${s.displayName}`;
+        el.liveRoll.textContent = `Roll no  ${s.displayRoll}`;
+        el.liveClass.textContent = `Class \u2013 ${s.displayClass}`;
+        saveStudentDetails();
+      }
+
+      function updateSelectionCounts() {
+        const total = state.experiments.length;
+        const selectedCount = state.experiments.filter(x => x.selected).length;
+        el.badgeCount.textContent = `${selectedCount} of ${total} Selected`;
+        el.btnToggleAll.textContent = selectedCount === total ? 'Deselect All' : 'Select All';
+        if (!state.isGenerating) {
+          el.btnGenerateLabel.textContent = selectedCount === 1
+            ? 'Download 1 Experiment (.ZIP)'
+            : `Download ${selectedCount} Experiments (.ZIP)`;
+        }
+      }
+
+      function renderExperimentList() {
+        el.expList.innerHTML = '';
+
+        state.experiments.forEach((exp) => {
+          const title = extractHtmlTitle(exp.code, exp.expNum);
+          const lineCount = cleanProgramCode(exp.code).split('\n').filter(Boolean).length;
+
+          const card = document.createElement('div');
+          card.className = 'exp-item' + (exp.selected ? ' is-selected' : '');
+
+          const checkbox = document.createElement('input');
+          checkbox.type = 'checkbox';
+          checkbox.className = 'exp-check';
+          checkbox.checked = Boolean(exp.selected);
+          checkbox.setAttribute('aria-label', `Include Experiment ${exp.expNum}`);
+          checkbox.addEventListener('change', () => {
+            exp.selected = checkbox.checked;
+            card.classList.toggle('is-selected', exp.selected);
+            saveExperiments();
+            updateSelectionCounts();
+          });
+
+          const body = document.createElement('div');
+          body.className = 'exp-body';
+          body.innerHTML = `
+            <div class="exp-top">
+              <span class="exp-title">Experiment ${escapeHtml(exp.expNum)} &mdash; ${escapeHtml(title)}</span>
+              <span class="exp-tag">${lineCount} lines</span>
+            </div>
+            <p class="exp-problem">${escapeHtml(exp.problem)}</p>
+          `;
+
+          const actions = document.createElement('div');
+          actions.className = 'exp-actions';
+
+          const btnPrev = document.createElement('button');
+          btnPrev.type = 'button';
+          btnPrev.className = 'btn btn-sm btn-soft-indigo';
+          btnPrev.textContent = 'Preview';
+          btnPrev.addEventListener('click', () => openPreviewModal(exp.id, 'lab'));
+
+          const btnEdit = document.createElement('button');
+          btnEdit.type = 'button';
+          btnEdit.className = 'btn btn-sm';
+          btnEdit.textContent = 'Edit';
+          btnEdit.addEventListener('click', () => openEditModal(exp.id));
+
+          actions.appendChild(btnPrev);
+          actions.appendChild(btnEdit);
+          body.appendChild(actions);
+
+          card.appendChild(checkbox);
+          card.appendChild(body);
+          el.expList.appendChild(card);
+        });
+
+        updateSelectionCounts();
+      }
+
+      // ============================================================
+      // PREVIEW MODAL
+      // ============================================================
+      function renderPreviewModalSheet() {
+        const exp = state.experiments.find(e => e.id === state.previewExpId);
+        if (!exp) return;
+
+        const student = getStudentDetails();
+        const title = extractHtmlTitle(exp.code, exp.expNum);
+        const timestamp = formatChromeTimestamp();
+
+        el.previewModalTitle.textContent = `Experiment ${exp.expNum} Preview`;
+        el.previewTabs.forEach(btn => {
+          btn.classList.toggle('is-active', btn.dataset.previewTab === state.previewTab);
+        });
+
+        el.previewScaleBox.innerHTML = '';
+
+        let sheetNode;
+        if (state.previewTab === 'lab') {
+          sheetNode = buildLabSheetNode(exp, student);
+          el.previewScaleBox.appendChild(sheetNode);
+          const cfg = computeAndApplyFit(sheetNode);
+          el.previewFilename.textContent = `Experiment_${sanitizeFilename(exp.expNum, '1')}.pdf`;
+          el.previewFitInfo.textContent = `A4 \u00b7 1 Page \u00b7 ${Number(cfg.codePt.toFixed(2))}pt`;
+        } else {
+          sheetNode = buildOutputSheetNode(exp, student, timestamp);
+          el.previewScaleBox.appendChild(sheetNode);
+          el.previewFilename.textContent = `${sanitizeFilename(title, 'Output')}.pdf`;
+          el.previewFitInfo.textContent = 'A4 \u00b7 Chrome Output';
+        }
+
+        const availW = Math.max(240, el.previewModalBody.clientWidth - 36);
+        const scale = Math.min(1, availW / A4_W);
+        sheetNode.style.transform = `scale(${scale})`;
+        el.previewScaleBox.style.width = `${Math.round(A4_W * scale)}px`;
+        el.previewScaleBox.style.height = `${Math.round(A4_H * scale)}px`;
+      }
+
+      function openPreviewModal(expId, tab = 'lab') {
+        state.previewExpId = expId;
+        state.previewTab = tab;
+        el.previewModal.classList.add('is-open');
+        requestAnimationFrame(renderPreviewModalSheet);
+      }
+
+      function closePreviewModal() {
+        el.previewModal.classList.remove('is-open');
+        el.previewScaleBox.innerHTML = '';
+      }
+
+      // ============================================================
+      // ADD / EDIT MODAL
+      // ============================================================
+      function openEditModal(expId = null) {
+        state.editingExpId = expId;
+        if (expId) {
+          const exp = state.experiments.find(e => e.id === expId);
+          if (!exp) return;
+          el.editModalTitle.textContent = `Edit Experiment ${exp.expNum}`;
+          el.editExpNum.value = exp.expNum;
+          el.editExpProblem.value = exp.problem;
+          el.editExpCode.value = exp.code;
+          el.btnDeleteExp.style.display = state.experiments.length > 1 ? 'inline-flex' : 'none';
+        } else {
+          const nextNum = state.experiments.reduce((m, e) => Math.max(m, parseInt(e.expNum, 10) || 0), 0) + 1;
+          el.editModalTitle.textContent = `Add Experiment ${nextNum}`;
+          el.editExpNum.value = String(nextNum);
+          el.editExpProblem.value = '';
+          el.editExpCode.value = `<html>\n<head>\n<title>Experiment ${nextNum}</title>\n</head>\n<body>\n<h1>Experiment ${nextNum}</h1>\n</body>\n</html>`;
+          el.btnDeleteExp.style.display = 'none';
+        }
+        el.editModal.classList.add('is-open');
+      }
+
+      function closeEditModal() {
+        el.editModal.classList.remove('is-open');
+        state.editingExpId = null;
+      }
+
+      function saveEditModal() {
+        const expNum = el.editExpNum.value.trim() || '1';
+        const problem = el.editExpProblem.value.trim();
+        const code = el.editExpCode.value;
+
+        if (!problem) {
+          showToast('Please enter a problem statement.', 'error');
+          el.editExpProblem.focus();
+          return;
+        }
+
+        if (state.editingExpId) {
+          const idx = state.experiments.findIndex(e => e.id === state.editingExpId);
+          if (idx >= 0) {
+            state.experiments[idx] = {
+              ...state.experiments[idx],
+              expNum,
+              problem,
+              code
+            };
+          }
+          showToast(`Updated Experiment ${expNum}`, 'success');
+        } else {
+          state.experiments.push({
+            id: 'exp-' + Date.now(),
+            expNum,
+            problem,
+            code,
+            selected: true
+          });
+          showToast(`Added Experiment ${expNum}`, 'success');
+        }
+
+        state.experiments.sort((a, b) => (parseInt(a.expNum, 10) || 999) - (parseInt(b.expNum, 10) || 999));
+        saveExperiments();
+        renderExperimentList();
+        closeEditModal();
+      }
+
+      // ============================================================
+      // PDF RENDERING & ZIP BUNDLING
+      // ============================================================
+      async function renderNodeToPdfArrayBuffer(node) {
+        const canvas = await html2canvas(node, {
+          scale: 2,
+          useCORS: true,
+          backgroundColor: '#ffffff',
+          logging: false,
+          width: A4_W,
+          height: A4_H
+        });
+
+        const { jsPDF } = window.jspdf;
+        const pdf = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
+        const imgData = canvas.toDataURL('image/jpeg', 0.96);
+        pdf.addImage(imgData, 'JPEG', 0, 0, 210, 297);
+
+        // Help mobile browsers reclaim canvas memory immediately
+        canvas.width = 0;
+        canvas.height = 0;
+
+        return pdf.output('arraybuffer');
+      }
+
+      function setProgress(pct, message) {
+        const clamped = Math.max(0, Math.min(100, Math.round(pct)));
+        el.progressBar.style.width = `${clamped}%`;
+        el.progressPct.textContent = `${clamped}%`;
+        el.progressText.textContent = message;
+      }
+
+      async function generateCompleteZip() {
+        if (state.isGenerating) return;
+
+        // Validate required fields
+        el.inputName.classList.remove('is-error');
+        el.inputRoll.classList.remove('is-error');
+        el.inputSec.classList.remove('is-error');
+
+        const student = getStudentDetails();
+        if (!student.name) {
+          el.inputName.classList.add('is-error');
+          el.inputName.focus();
+          showToast('Please enter your Full Name first.', 'error');
+          return;
+        }
+        if (!student.roll) {
+          el.inputRoll.classList.add('is-error');
+          el.inputRoll.focus();
+          showToast('Please enter your Roll No.', 'error');
+          return;
+        }
+        if (!student.sec && !student.cls) {
+          el.inputSec.classList.add('is-error');
+          el.inputSec.focus();
+          showToast('Please enter your Section.', 'error');
+          return;
+        }
+
+        const selectedExps = state.experiments.filter(e => e.selected);
+        if (selectedExps.length === 0) {
+          showToast('Select at least one experiment to include.', 'error');
+          return;
+        }
+
+        const incLabPdf = el.optLabPdf.checked;
+        const incOutPdf = el.optOutputPdf.checked;
+        const incHtml = el.optHtmlCode.checked;
+        const incWord = el.optWordDoc.checked;
+
+        if (!incLabPdf && !incOutPdf && !incHtml && !incWord) {
+          showToast('Select at least one file type to include in the ZIP.', 'error');
+          return;
+        }
+
+        if (typeof JSZip === 'undefined' || ((incLabPdf || incOutPdf) && (typeof html2canvas === 'undefined' || typeof window.jspdf === 'undefined'))) {
+          showToast('Required PDF/ZIP libraries are still loading or offline. Check internet connection.', 'error');
+          return;
+        }
+
+        state.isGenerating = true;
+        el.btnGenerateZip.disabled = true;
+        el.btnGenerateLabel.textContent = 'Generating ZIP...';
+        el.progressWrap.classList.add('is-active');
+        setProgress(2, 'Loading fonts...');
+
+        try {
+          if (document.fonts && document.fonts.ready) {
+            await document.fonts.ready;
+          }
+
+          const zip = new JSZip();
+          const folderLab = incLabPdf ? zip.folder('01_Lab_Sheets_PDF') : null;
+          const folderOut = incOutPdf ? zip.folder('02_Web_Outputs_PDF') : null;
+          const folderHtml = incHtml ? zip.folder('03_HTML_Codes') : null;
+          const folderWord = incWord ? zip.folder('04_Word_Docs') : null;
+
+          const stepsPerExp = (incLabPdf ? 1 : 0) + (incOutPdf ? 1 : 0) + ((incHtml || incWord) ? 0.2 : 0);
+          const totalSteps = Math.max(1, selectedExps.length * stepsPerExp + 1);
+          let completedSteps = 0;
+
+          const timestamp = formatChromeTimestamp();
+
+          for (let i = 0; i < selectedExps.length; i++) {
+            const exp = selectedExps[i];
+            const safeNum = sanitizeFilename(exp.expNum, String(i + 1));
+            const htmlTitle = extractHtmlTitle(exp.code, exp.expNum);
+            const safeTitle = sanitizeFilename(htmlTitle, `Experiment_${safeNum}`);
+
+            let fittedCfg = { ...BASE_LAYOUT };
+
+            // 1. Lab Sheet PDF (and/or compute fit for Word doc)
+            if (incLabPdf || incWord) {
+              setProgress((completedSteps / totalSteps) * 100, `Rendering Experiment ${exp.expNum} Lab Sheet (${i + 1}/${selectedExps.length})...`);
+              await sleep(25);
+
+              el.offscreenStage.innerHTML = '';
+              const labNode = buildLabSheetNode(exp, student);
+              labNode.style.boxShadow = 'none';
+              el.offscreenStage.appendChild(labNode);
+              fittedCfg = computeAndApplyFit(labNode);
+
+              if (incLabPdf) {
+                const pdfBuf = await renderNodeToPdfArrayBuffer(labNode);
+                folderLab.file(`Experiment_${safeNum}.pdf`, pdfBuf);
+                completedSteps += 1;
+              }
+              el.offscreenStage.innerHTML = '';
+            }
+
+            // 2. Browser Output PDF
+            if (incOutPdf) {
+              setProgress((completedSteps / totalSteps) * 100, `Rendering Experiment ${exp.expNum} Web Output (${i + 1}/${selectedExps.length})...`);
+              await sleep(25);
+
+              el.offscreenStage.innerHTML = '';
+              const outNode = buildOutputSheetNode(exp, student, timestamp);
+              outNode.style.boxShadow = 'none';
+              el.offscreenStage.appendChild(outNode);
+
+              const outPdfBuf = await renderNodeToPdfArrayBuffer(outNode);
+              folderOut.file(`Exp_${safeNum}_${safeTitle}.pdf`, outPdfBuf);
+              completedSteps += 1;
+              el.offscreenStage.innerHTML = '';
+            }
+
+            // 3. Raw HTML Code file
+            if (incHtml) {
+              folderHtml.file(`Experiment_${safeNum}_${safeTitle}.html`, exp.code);
+            }
+
+            // 4. Editable Word (.doc) file
+            if (incWord) {
+              const wordContent = buildWordDocString(exp, student, fittedCfg);
+              folderWord.file(`Experiment_${safeNum}.doc`, wordContent);
+            }
+
+            if (incHtml || incWord) {
+              completedSteps += 0.2;
+            }
+          }
+
+          setProgress(94, 'Compressing ZIP archive...');
+          await sleep(30);
+
+          const blob = await zip.generateAsync({
+            type: 'blob',
+            compression: 'DEFLATE',
+            compressionOptions: { level: 6 }
+          });
+
+          const zipName = `${sanitizeFilename(student.roll, 'Roll')}_${sanitizeFilename(student.name, 'Student').replace(/\s+/g, '_')}_Lab_Experiments.zip`;
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = zipName;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 4000);
+
+          setProgress(100, `Done! Downloaded ${zipName}`);
+          showToast(`ZIP downloaded: ${zipName}`, 'success');
+        } catch (err) {
+          console.error(err);
+          showToast('Something went wrong while creating the ZIP. Please try again.', 'error');
+          el.progressWrap.classList.remove('is-active');
+        } finally {
+          el.offscreenStage.innerHTML = '';
+          state.isGenerating = false;
+          el.btnGenerateZip.disabled = false;
+          updateSelectionCounts();
+        }
+      }
+
+      // ============================================================
+      // EVENT LISTENERS
+      // ============================================================
+      [el.inputName, el.inputRoll, el.inputClass, el.inputSec].forEach(inp => {
+        inp.addEventListener('input', () => {
+          inp.classList.remove('is-error');
+          updateLiveStudentPreview();
+        });
+      });
+
+      el.secChips.forEach(chip => {
+        chip.addEventListener('click', () => {
+          el.inputSec.value = chip.dataset.sec;
+          el.inputSec.classList.remove('is-error');
+          updateLiveStudentPreview();
+        });
+      });
+
+      el.btnToggleAll.addEventListener('click', () => {
+        const allSelected = state.experiments.every(e => e.selected);
+        state.experiments.forEach(e => { e.selected = !allSelected; });
+        saveExperiments();
+        renderExperimentList();
+      });
+
+      el.btnAddExp.addEventListener('click', () => openEditModal(null));
+      el.btnGenerateZip.addEventListener('click', generateCompleteZip);
+
+      // Preview Modal listeners
+      el.previewTabs.forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.previewTab = btn.dataset.previewTab;
+          renderPreviewModalSheet();
+        });
+      });
+      el.btnClosePreview.addEventListener('click', closePreviewModal);
+      el.previewModal.addEventListener('click', (e) => {
+        if (e.target === el.previewModal) closePreviewModal();
+      });
+
+      // Edit Modal listeners
+      el.btnCloseEdit.addEventListener('click', closeEditModal);
+      el.btnCancelEdit.addEventListener('click', closeEditModal);
+      el.btnSaveEdit.addEventListener('click', saveEditModal);
+      el.btnDeleteExp.addEventListener('click', () => {
+        if (!state.editingExpId || state.experiments.length <= 1) return;
+        state.experiments = state.experiments.filter(e => e.id !== state.editingExpId);
+        saveExperiments();
+        renderExperimentList();
+        closeEditModal();
+        showToast('Experiment deleted.');
+      });
+      el.editModal.addEventListener('click', (e) => {
+        if (e.target === el.editModal) closeEditModal();
+      });
+
+      window.addEventListener('resize', () => {
+        if (el.previewModal.classList.contains('is-open')) {
+          renderPreviewModalSheet();
+        }
+      });
+
+      // ============================================================
+      // INIT
+      // ============================================================
+      loadSavedState();
+      updateLiveStudentPreview();
+      renderExperimentList();
+    })();
+  </script>
+</body>
+</html>
