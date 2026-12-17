@@ -951,14 +951,14 @@
 
           <div class="field field-full">
             <label for="input-sec" class="field-label">
-              <span>Section / Batch <span class="req-star">*</span></span>
+              <span>Batch <span class="req-star">*</span></span>
             </label>
-            <input id="input-sec" type="text" class="input" value="SEC – B 1" placeholder="e.g. SEC – B 1" />
-            <div class="quick-chips" aria-label="Quick section presets">
-              <button type="button" class="chip-btn" data-sec="SEC – A 1">SEC – A 1</button>
-              <button type="button" class="chip-btn" data-sec="SEC – A 2">SEC – A 2</button>
-              <button type="button" class="chip-btn" data-sec="SEC – B 1">SEC – B 1</button>
-              <button type="button" class="chip-btn" data-sec="SEC – B 2">SEC – B 2</button>
+            <input id="input-sec" type="text" class="input" value="Batch – B 1" placeholder="e.g. Batch – B 1" />
+            <div class="quick-chips" aria-label="Quick batch presets">
+              <button type="button" class="chip-btn" data-sec="Batch – A 1">Batch – A 1</button>
+              <button type="button" class="chip-btn" data-sec="Batch – A 2">Batch – A 2</button>
+              <button type="button" class="chip-btn" data-sec="Batch – B 1">Batch – B 1</button>
+              <button type="button" class="chip-btn" data-sec="Batch – B 2">Batch – B 2</button>
             </div>
           </div>
         </div>
@@ -967,7 +967,7 @@
           <div class="format-preview-label">Sheet Header Preview</div>
           <div id="live-name">Name &ndash; [Your Name]</div>
           <div id="live-roll">Roll no &nbsp;[Your Roll No]</div>
-          <div id="live-class">Class &ndash; FY &ndash; IT &nbsp; SEC &ndash; B 1</div>
+          <div id="live-class">Class &ndash; FY &ndash; IT&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Batch &ndash; B 1</div>
         </div>
       </section>
 
@@ -1440,7 +1440,7 @@ H<sub>2</sub>O
         const roll = el.inputRoll.value.trim();
         const cls = el.inputClass.value.trim();
         const sec = el.inputSec.value.trim();
-        const classCombined = [cls, sec].filter(Boolean).join('  ');
+        const classCombined = [cls, sec].filter(Boolean).join('\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0');
         return {
           name,
           roll,
@@ -1449,7 +1449,7 @@ H<sub>2</sub>O
           classCombined,
           displayName: name || '[Your Name]',
           displayRoll: roll || '[Your Roll No]',
-          displayClass: classCombined || 'FY \u2013 IT  SEC \u2013 B 1',
+          displayClass: classCombined || 'FY \u2013 IT\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0Batch \u2013 B 1',
           userFolder: sanitizeFilename(name || 'Student', 'Student')
         };
       }
@@ -1468,7 +1468,7 @@ H<sub>2</sub>O
             if (typeof s.name === 'string') el.inputName.value = s.name;
             if (typeof s.roll === 'string') el.inputRoll.value = s.roll;
             if (typeof s.cls === 'string' && s.cls.trim()) el.inputClass.value = s.cls;
-            if (typeof s.sec === 'string' && s.sec.trim()) el.inputSec.value = s.sec;
+            if (typeof s.sec === 'string' && s.sec.trim()) el.inputSec.value = s.sec.replace(/^SEC\b/i, 'Batch');
           }
         } catch (e) {}
 
@@ -1709,7 +1709,7 @@ H<sub>2</sub>O
     <p class="problem"><b>Problem statement: ${escapeHtml(exp.problem)}</b></p>
     <p class="student">Name &ndash; ${escapeHtml(student.displayName)}</p>
     <p class="student">Roll no &nbsp;${escapeHtml(student.displayRoll)}</p>
-    <p class="student-last">Class &ndash; ${escapeHtml(student.displayClass)}</p>
+    <p class="student-last">Class &ndash; ${escapeHtml(student.displayClass).replace(/\u00A0/g, '&nbsp;')}</p>
     <p class="code">${codeHtml}</p>
   </div>
 </body>
@@ -1973,7 +1973,7 @@ H<sub>2</sub>O
         if (!student.sec && !student.cls) {
           el.inputSec.classList.add('is-error');
           el.inputSec.focus();
-          showToast('Please enter your Section.', 'error');
+          showToast('Please enter your Batch.', 'error');
           return;
         }
 
